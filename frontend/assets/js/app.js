@@ -209,7 +209,7 @@
           const wb=window.XLSX.read(bytes,{type:"array"});for(const name of wb.SheetNames){lines.push("LEMBAR: "+name);const rows=window.XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:""});rows.forEach(row=>lines.push(row.join(" | ")));}
         } else {
           if(!window.JSZip) throw new Error("Pustaka ZIP belum termuat.");
-          const zip=await window.JSZip.loadAsync(bytes),names=Object.keys(zip.files).filter(x=>/^ppt\\/slides\\slide\\d+\\.xml$/.test(x)).sort((a,b)=>Number(a.match(/slide(\d+)/)[1])-Number(b.match(/slide(\d+)/)[1]));
+          const zip=await window.JSZip.loadAsync(bytes),names=Object.keys(zip.files).filter(x=>/^ppt\/slides\/slide\d+\.xml$/.test(x)).sort((a,b)=>Number(a.match(/slide(\d+)/)[1])-Number(b.match(/slide(\d+)/)[1]));
           for(const name of names){const xml=await zip.file(name).async("text"),doc=new DOMParser().parseFromString(xml,"application/xml");lines.push("SLIDE "+name.match(/slide(\d+)/)[1]);lines.push(...[...doc.getElementsByTagName("a:t")].map(n=>n.textContent));}
         }
         if(!lines.length) throw new Error("Tidak ada teks yang dapat diekspor.");
