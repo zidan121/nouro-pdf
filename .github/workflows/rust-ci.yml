@@ -5,6 +5,7 @@ on:
     paths:
       - "backend/**"
       - "worker/**"
+      - "database/migrations/**"
       - "Cargo.toml"
       - ".github/workflows/rust-ci.yml"
   pull_request:
