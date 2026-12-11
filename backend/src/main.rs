@@ -1,11 +1,4 @@
-use axum::{
-    extract::State,
-    http::StatusCode,
-    response::IntoResponse,
-    routing::get,
-    Json,
-    Router,
-};
+use axum::{extract::State, http::StatusCode, response::IntoResponse, routing::get, Json, Router};
 use serde::Serialize;
 use sqlx::{migrate::Migrator, postgres::PgPoolOptions, PgPool};
 use std::{env, net::SocketAddr, time::Duration};
@@ -63,7 +56,11 @@ async fn health(State(state): State<AppState>) -> impl IntoResponse {
             application: state.app_name,
             version: env!("CARGO_PKG_VERSION"),
             database: DependencyStatus {
-                status: if database_ok { "connected" } else { "unavailable" },
+                status: if database_ok {
+                    "connected"
+                } else {
+                    "unavailable"
+                },
             },
             redis: DependencyStatus {
                 status: if redis_ok { "connected" } else { "unavailable" },
@@ -81,9 +78,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     dotenvy::dotenv().ok();
 
     tracing_subscriber::fmt()
-        .with_env_filter(
-            env::var("RUST_LOG").unwrap_or_else(|_| "info,tower_http=info".into()),
-        )
+        .with_env_filter(env::var("RUST_LOG").unwrap_or_else(|_| "info,tower_http=info".into()))
         .init();
 
     let database_url = env::var("DATABASE_URL")?;
