@@ -6,7 +6,10 @@
     split: { title: "Pisahkan PDF", desc: "Pilih satu PDF lalu tentukan halaman yang ingin diekstrak menjadi file baru.", icon: "▤", multiple: false },
     remove: { title: "Hapus halaman PDF", desc: "Pilih satu PDF lalu masukkan nomor halaman yang ingin dihapus.", icon: "－", multiple: false },
     reorder: { title: "Susun ulang halaman", desc: "Pilih satu PDF lalu masukkan urutan nomor halaman yang baru.", icon: "↕", multiple: false },
-    match: { title: "Gabungkan PDF per orang", desc: "Cocokkan CV dan Surat Pernyataan berdasarkan nama file yang sama.", icon: "⇄", multiple: false }
+    match: { title: "Gabungkan PDF per orang", desc: "Cocokkan CV dan Surat Pernyataan berdasarkan nama file yang sama.", icon: "⇄", multiple: false },
+    rotate: { title: "Putar PDF", desc: "Putar semua halaman dokumen ke arah yang Anda inginkan.", icon: "↻", multiple: false },
+    number: { title: "Tambah nomor halaman", desc: "Tambahkan nomor halaman otomatis ke dokumen PDF.", icon: "№", multiple: false },
+    watermark: { title: "Tambah watermark", desc: "Tambahkan tanda air teks pada setiap halaman PDF.", icon: "T", multiple: false }
   };
 
   const input = $("fileInput");
@@ -32,6 +35,12 @@
     $("toolIcon").textContent = item.icon;
     input.multiple = item.multiple;
     const matching = tool === "match";
+    const extra = ["rotate","number","watermark"].includes(tool);
+    $("extraOptions").style.display = extra ? "grid" : "none";
+    $("rotationLabel").style.display = tool === "rotate" ? "block" : "none"; $("rotation").style.display = tool === "rotate" ? "block" : "none";
+    $("watermarkLabel").style.display = tool === "watermark" ? "block" : "none"; $("watermarkText").style.display = tool === "watermark" ? "block" : "none";
+    $("numberPositionLabel").style.display = tool === "number" ? "block" : "none"; $("numberPosition").style.display = tool === "number" ? "block" : "none";
+    $("startNumberLabel").style.display = tool === "number" ? "block" : "none"; $("startNumber").style.display = tool === "number" ? "block" : "none";
     $("matchPanel").style.display = matching ? "grid" : "none";
     $("dropzone").style.display = matching ? "none" : "flex";
     $("fileList").style.display = matching ? "none" : "block";
@@ -139,7 +148,7 @@
     button.textContent = "Memproses…";
     setStatus("Membaca dan memproses dokumen di browser Anda…", "working");
     try {
-      const { PDFDocument } = PDFLib;
+      const { PDFDocument, StandardFonts, rgb, degrees } = PDFLib;
       let output;
       let filename = "neuro-pdf-hasil.pdf";
       if (state.tool === "merge") {
@@ -188,13 +197,26 @@
           const pages = await output.copyPages(source, keep);
           pages.forEach((page) => output.addPage(page));
           filename = "neuro-pdf-halaman-dihapus.pdf";
-        } else {
+        } else if (state.tool === "reorder") {
           const order = parsePages($("pageOrder").value, total);
           if (order.length !== total) throw new Error("Masukkan seluruh " + total + " halaman tepat satu kali.");
           output = await PDFDocument.create();
           const pages = await output.copyPages(source, order);
           pages.forEach((page) => output.addPage(page));
           filename = "neuro-pdf-urutan-baru.pdf";
+        } else if (state.tool === "rotate") {
+          const angle = Number($("rotation").value);
+          source.getPages().forEach(page => page.setRotation(degrees((page.getRotation().angle + angle) % 360)));
+          output = source; filename = "neuro-pdf-diputar.pdf";
+        } else if (state.tool === "watermark") {
+          const text = $("watermarkText").value.trim(); if (!text) throw new Error("Masukkan teks watermark terlebih dahulu.");
+          const font = await source.embedFont(StandardFonts.Helvetica);
+          source.getPages().forEach(page => { const {width,height}=page.getSize(); const size=Math.max(20,Math.min(48,width/12)); page.drawText(text,{x:width*0.12,y:height*0.5,size,font,color:rgb(0.55,0.58,0.64),opacity:0.24,rotate:degrees(-35),maxWidth:width*0.78}); });
+          output = source; filename = "neuro-pdf-watermark.pdf";
+        } else if (state.tool === "number") {
+          const font = await source.embedFont(StandardFonts.Helvetica); const start=Math.max(1,Number($("startNumber").value)||1); const position=$("numberPosition").value;
+          source.getPages().forEach((page,index)=>{const {width,height}=page.getSize();const text=String(start+index),size=10,tw=font.widthOfTextAtSize(text,size);let x=(width-tw)/2,y=22;if(position==="bottom-right")x=width-tw-28;if(position==="bottom-left")x=28;if(position==="top-center")y=height-24;page.drawText(text,{x,y,size,font,color:rgb(0.25,0.28,0.34)});});
+          output = source; filename = "neuro-pdf-nomor-halaman.pdf";
         }
       }
       const bytes = await output.save();
