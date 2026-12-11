@@ -36,8 +36,8 @@
       ? "Contoh: 2, 4-6. Halaman yang disebutkan akan dihapus."
       : "Contoh: 1-3, 5, 8-10. Rentang ini akan diekstrak menjadi PDF baru.";
     $("rangeLabel").classList.toggle("hidden", tool === "reorder");
-    $("splitAllLabel").classList.toggle("hidden", tool !== "split");
-    $("splitAllHelp").classList.toggle("hidden", tool !== "split");
+    $("splitAllLabel").style.display = tool === "split" ? "flex" : "none";
+    $("splitAllHelp").style.display = tool === "split" ? "block" : "none";
     $("splitAllPages").checked = false;
     $("pageRange").classList.toggle("hidden", tool === "reorder");
     $("rangeHelp").classList.toggle("hidden", tool === "reorder");
