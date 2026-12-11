@@ -1,0 +1,37 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: neuro-pdf-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: neuro_pdf
+      POSTGRES_USER: neuro
+      POSTGRES_PASSWORD: neuro_dev_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - neuro_pdf_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U neuro -d neuro_pdf"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: neuro-pdf-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - neuro_pdf_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  neuro_pdf_postgres:
+  neuro_pdf_redis:
