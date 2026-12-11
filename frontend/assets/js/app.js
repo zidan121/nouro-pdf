@@ -191,7 +191,7 @@
         }
         if(state.tool==="pdfppt"){
           if(!window.PptxGenJS) throw new Error("Pustaka PowerPoint belum termuat.");
-          const pptx=new window.PptxGenJS();pptx.layout="LAYOUT_WIDE";
+          const pptx=new (window.PptxGenJS || window.pptxgen)();pptx.layout="LAYOUT_WIDE";
           for(let n=1;n<=pdf.numPages;n++){const page=await pdf.getPage(n),vp=page.getViewport({scale:1.5}),canvas=document.createElement("canvas");canvas.width=vp.width;canvas.height=vp.height;await page.render({canvasContext:canvas.getContext("2d"),viewport:vp}).promise;const slide=pptx.addSlide();slide.addImage({data:canvas.toDataURL("image/jpeg",0.88),x:0,y:0,w:13.333,h:7.5});canvas.width=canvas.height=1;setStatus("Membuat slide "+n+" dari "+pdf.numPages+"…","working");}
           await pptx.writeFile({fileName:"neuro-pdf-ke-powerpoint.pptx"});setStatus("Berhasil! Presentasi PowerPoint sudah diunduh.","success");return;
         }
@@ -342,7 +342,7 @@
   $("matchBtn").addEventListener("click",async()=>{const b=$("matchBtn");b.disabled=true;b.textContent="Memproses…";try{await processMatchedPairs();}catch(e){setStatus(e.message||"Gagal menggabungkan file.","error");}finally{b.disabled=!state.cvFiles.length||!state.statementFiles.length;b.textContent="Gabungkan per orang →";}});
   input.addEventListener("change", () => {
     const selected = [...input.files];
-    const valid = state.tool === "imagepdf" ? selected.filter(file => ["image/jpeg","image/png"].includes(file.type) || /\.(jpe?g|png)$/i.test(file.name)) : selected.filter((file) => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"));
+    const valid = state.tool === "imagepdf" ? selected.filter(file => ["image/jpeg","image/png"].includes(file.type) || /\.(jpe?g|png)$/i.test(file.name)) : ["wordpdf","excelpdf","pptpdf"].includes(state.tool) ? selected.filter(file => /\.(docx|xlsx|xls|pptx)$/i.test(file.name)) : selected.filter(file => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"));
     if (valid.length !== selected.length) setStatus(state.tool === "imagepdf" ? "Hanya gambar JPG dan PNG yang dapat dipilih." : "Hanya file PDF yang dapat dipilih.", "error");
     const tooLarge = valid.find((file) => file.size > 50 * 1024 * 1024);
     if (tooLarge) { setStatus("Ukuran " + tooLarge.name + " melebihi batas 50 MB.", "error"); return; }
@@ -356,7 +356,7 @@
   $("dropzone").addEventListener("drop", (event) => {
     event.preventDefault(); $("dropzone").classList.remove("dragging");
     const files = [...event.dataTransfer.files];
-    const valid = state.tool === "imagepdf" ? files.filter(file => ["image/jpeg","image/png"].includes(file.type) || /\.(jpe?g|png)$/i.test(file.name)) : files.filter((file) => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"));
+    const valid = state.tool === "imagepdf" ? files.filter(file => ["image/jpeg","image/png"].includes(file.type) || /\.(jpe?g|png)$/i.test(file.name)) : ["wordpdf","excelpdf","pptpdf"].includes(state.tool) ? files.filter(file => /\.(docx|xlsx|xls|pptx)$/i.test(file.name)) : files.filter(file => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"));
     if (valid.some((file) => file.size > 50 * 1024 * 1024)) { setStatus("Ukuran setiap file maksimal 50 MB.", "error"); return; }
     state.files = ["merge","imagepdf"].includes(state.tool) ? [...state.files, ...valid] : valid.slice(0, 1);
     renderFiles();
