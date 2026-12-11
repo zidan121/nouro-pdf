@@ -109,7 +109,7 @@
     const onlyStatement=[...statementMap.keys()].filter(key=>!cvMap.has(key));
     if(!matched.length) throw new Error("Tidak ada nama file yang cocok. Pastikan nama PDF di kedua folder sama.");
     const zip=new JSZip();
-    for(let i=0;i<matched.length;i++) { const key=matched[i], cv=cvMap.get(key), statement=statementMap.get(key), merged=await PDFDocument.create(); for(const file of [cv,statement]) { const source=await PDFDocument.load(await file.arrayBuffer()); const pages=await merged.copyPages(source,source.getPageIndices()); pages.forEach(page=>merged.addPage(page)); } zip.file(cv.name.replace(/\.pdf$/i,"")+".pdf",await merged.save()); setStatus("Menggabungkan "+(i+1)+" dari "+matched.length+": "+cv.name,"working"); }
+    for(let i=0;i<matched.length;i++) { const key=matched[i], cv=cvMap.get(key), statement=statementMap.get(key), merged=await PDFDocument.create(); for(const file of [statement,cv]) { const source=await PDFDocument.load(await file.arrayBuffer()); const pages=await merged.copyPages(source,source.getPageIndices()); pages.forEach(page=>merged.addPage(page)); } zip.file(cv.name.replace(/\.pdf$/i,"")+".pdf",await merged.save()); setStatus("Menggabungkan "+(i+1)+" dari "+matched.length+": "+cv.name,"working"); }
     const blob=await zip.generateAsync({type:"blob"}), url=URL.createObjectURL(blob), a=document.createElement("a"); a.href=url; a.download="NEURO-PDF-Gabungan-per-Orang.zip"; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),30000);
     let msg="Berhasil! "+matched.length+" PDF per orang dibuat dan dikemas dalam ZIP."; if(onlyCv.length||onlyStatement.length) msg+=" Tidak cocok: "+onlyCv.length+" CV dan "+onlyStatement.length+" Surat Pernyataan."; setStatus(msg,"success");
   }
