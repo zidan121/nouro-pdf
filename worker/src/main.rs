@@ -1,4 +1,3 @@
-use redis::AsyncCommands;
 use sqlx::{migrate::Migrator, postgres::PgPoolOptions};
 use std::{env, time::Duration};
 
@@ -34,10 +33,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing::info!("Worker connected to Redis");
     tracing::info!("Worker infrastructure is ready; job execution is the next milestone.");
 
-    // Do not consume jobs until the durable job-claim and processing lifecycle
-    // is implemented. This prevents jobs from being removed from the queue
-    // before a worker can safely record and recover their state.
-    let _: Option<String> = connection.get("neuro_pdf:worker_status").await.ok();
+    // Do not consume jobs until durable job claiming, retries and recovery
+    // are implemented. This avoids acknowledging work that cannot be recovered.
     drop(connection);
     drop(client);
     drop(db);
