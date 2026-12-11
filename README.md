@@ -1,32 +1,24 @@
 # NEURO PDF
 
-An independent, Rust-first document processing platform inspired by the broad workflow of online PDF tool suites.
+An independent, Rust-first document processing platform with a hybrid native-engine architecture.
 
 ## Architecture
 
-- **API:** Rust, Axum, Tokio
-- **Worker:** separate Rust executable for background processing
-- **Database:** PostgreSQL (SQLx integration is next)
-- **Queue/cache:** Redis (worker queue integration is next)
+- **API:** Rust, Axum and Tokio
+- **Worker:** separate Rust executable
+- **Database:** PostgreSQL through SQLx
+- **Migrations:** SQLx embedded migrations
+- **Queue/cache:** Redis (connection verified; durable job claiming is next)
 - **Frontend:** static HTML, CSS and JavaScript
-- **Document engines:** isolated adapters around qpdf, PDFium, LibreOffice, Tesseract, ImageMagick and optional Ghostscript
+- **Document engines:** isolated adapters planned for qpdf, PDFium, LibreOffice, Tesseract, ImageMagick and optional Ghostscript
 
-## Repository status
+## Current milestone
 
-This is the initial foundation milestone. It provides the workspace layout, API health endpoint, worker entry point, initial relational schema, Docker development infrastructure and frontend landing page. Processing tools, authentication, database connectivity and queue consumption are not active yet.
+The API and worker now establish PostgreSQL and Redis connections. The API runs database migrations on startup and exposes a dependency-aware health endpoint at `/api/v1/health`.
 
-## Planned milestones
+The worker verifies its database and Redis connections but deliberately does not consume queue messages yet. Durable job claiming, retries and crash recovery must be implemented before consuming jobs.
 
-1. Foundation, API, database connectivity and migrations
-2. Private upload/storage pipeline
-3. Redis-backed jobs and worker execution
-4. Core PDF operations: merge, split, extract, remove, reorder, rotate
-5. Compression, watermark, page numbers, crop and repair
-6. Office/image conversion and PDF/A
-7. OCR, forms, signatures, redaction and comparison
-8. AI summarization, translation and Markdown export
-9. User/admin dashboards, quotas, plans and workflow automation
-10. Security hardening, testing and deployment
+Document upload and processing endpoints are not active yet. Authentication and per-user document authorization will be implemented before accepting private documents.
 
 ## Development prerequisites
 
@@ -48,15 +40,17 @@ This is the initial foundation milestone. It provides the workspace layout, API 
    cargo run -p neuro-pdf-api
    ```
 
-4. Run the worker in a second terminal:
+4. Check `http://localhost:8080/api/v1/health`. A healthy response reports both PostgreSQL and Redis as connected.
+
+5. In another terminal, run the worker:
 
    ```bash
    cargo run -p neuro-pdf-worker
    ```
 
-5. Check `http://localhost:8080/api/v1/health`.
+## Database
 
-The current frontend is a design starter; static asset serving will be connected in the next milestone.
+SQL migrations are stored in `database/migrations` and are applied automatically by both API and worker startup. The initial schema contains users, documents and processing jobs.
 
 ## Security principles
 
@@ -67,3 +61,16 @@ The current frontend is a design starter; static asset serving will be connected
 - Enforce upload limits, execution timeouts, per-user quotas and retention policies.
 - Never commit secrets or production credentials.
 - Review each native engine's license and deployment obligations before commercial distribution.
+
+## Planned milestones
+
+1. Foundation, PostgreSQL, Redis and migrations
+2. Authentication and account management
+3. Private upload/storage pipeline
+4. Durable Redis-backed jobs and worker execution
+5. Core PDF operations
+6. Office/image conversion and PDF/A
+7. OCR, forms, signatures, redaction and comparison
+8. AI summarization, translation and Markdown export
+9. Admin dashboards, quotas, plans and workflows
+10. Security hardening, tests and deployment
