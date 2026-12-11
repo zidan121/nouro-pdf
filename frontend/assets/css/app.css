@@ -4,3 +4,5 @@
 .options .split-all-option{display:flex;align-items:center;gap:9px;margin:10px 0 2px;padding:11px 12px;border:1px solid #dce5f7;border-radius:9px;background:#f7f9ff;color:#34435d;cursor:pointer;font-size:13px;font-weight:700}.options .split-all-option input{width:17px;height:17px;margin:0;accent-color:#3568e8;flex:0 0 auto}.options #splitAllHelp{margin-top:-2px;padding-left:2px}
 
 .match-panel{gap:12px;margin:16px 0}.match-panel p{margin:0 0 4px;color:#68748a;font-size:13px}.folder-picker{display:grid;gap:8px;padding:14px;border:1px solid #dce4f1;border-radius:10px;background:#f9fbff;font-size:13px;font-weight:750;color:#35435a}.folder-picker input{font:inherit;font-size:12px}.folder-picker small{font-size:11px;color:#75839a;font-weight:500}.match-note{font-size:12px;color:#68748a;line-height:1.6;padding:10px 12px;background:#f2f5fb;border-radius:8px}.match-panel .primary{justify-self:end}
+
+.extra-options{gap:8px;margin-top:16px}.extra-options label{font-size:12px;font-weight:750;color:#39465d}.extra-options input,.extra-options select{width:100%;border:1px solid #dce3ef;border-radius:9px;padding:11px;font:inherit;font-size:13px;background:#fff}
