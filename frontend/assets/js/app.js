@@ -9,7 +9,9 @@
     match: { title: "Gabungkan PDF per orang", desc: "Cocokkan CV dan Surat Pernyataan berdasarkan nama file yang sama.", icon: "⇄", multiple: false },
     rotate: { title: "Putar PDF", desc: "Putar semua halaman dokumen ke arah yang Anda inginkan.", icon: "↻", multiple: false },
     number: { title: "Tambah nomor halaman", desc: "Tambahkan nomor halaman otomatis ke dokumen PDF.", icon: "№", multiple: false },
-    watermark: { title: "Tambah watermark", desc: "Tambahkan tanda air teks pada setiap halaman PDF.", icon: "T", multiple: false }
+    watermark: { title: "Tambah watermark", desc: "Tambahkan tanda air teks pada setiap halaman PDF.", icon: "T", multiple: false },
+    imagepdf: { title: "Gambar ke PDF", desc: "Gabungkan beberapa gambar JPG atau PNG menjadi satu dokumen PDF.", icon: "▧", multiple: true },
+    pdfimage: { title: "PDF ke JPG", desc: "Ubah setiap halaman PDF menjadi gambar JPG dan unduh dalam ZIP.", icon: "▤", multiple: false }
   };
 
   const input = $("fileInput");
@@ -34,6 +36,7 @@
     $("toolDescription").textContent = item.desc;
     $("toolIcon").textContent = item.icon;
     input.multiple = item.multiple;
+    input.accept = tool === "imagepdf" ? "image/jpeg,image/png,.jpg,.jpeg,.png" : "application/pdf,.pdf";
     const matching = tool === "match";
     const extra = ["rotate","number","watermark"].includes(tool);
     $("extraOptions").style.display = extra ? "grid" : "none";
@@ -83,7 +86,19 @@
         const size = document.createElement("small");
         size.textContent = (file.size / 1024 / 1024).toFixed(2) + " MB";
         row.append(name, size);
-        if (state.tool === "merge") {
+        if (state.tool === "pdfimage") {
+        if (state.files.length !== 1) throw new Error("Pilih satu file PDF.");
+        const pdfjs = window.pdfjsLib; pdfjs.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+        const pdf = await pdfjs.getDocument({data: await state.files[0].arrayBuffer()}).promise;
+        const zip = new JSZip();
+        for (let n=1;n<=pdf.numPages;n++) { const page=await pdf.getPage(n); const viewport=page.getViewport({scale:1.6}); const canvas=document.createElement("canvas"); canvas.width=Math.ceil(viewport.width); canvas.height=Math.ceil(viewport.height); await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise; const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",0.88)); if(!blob) throw new Error("Gagal membuat gambar halaman "+n); zip.file("halaman-"+String(n).padStart(3,"0")+".jpg",blob); setStatus("Mengubah halaman "+n+" dari "+pdf.numPages+"…","working"); canvas.width=canvas.height=1; }
+        const zipBlob=await zip.generateAsync({type:"blob"}); const zipUrl=URL.createObjectURL(zipBlob); const a=document.createElement("a"); a.href=zipUrl; a.download="neuro-pdf-ke-jpg.zip"; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(zipUrl),30000); setStatus("Berhasil! "+pdf.numPages+" gambar JPG dikemas dalam ZIP.","success"); return;
+      } else if (state.tool === "imagepdf") {
+        if (!state.files.length) throw new Error("Pilih minimal satu gambar.");
+        output=await PDFDocument.create();
+        for (const file of state.files) { const bytes=await file.arrayBuffer(); const image=file.type==="image/png"||/\.png$/i.test(file.name)?await output.embedPng(bytes):await output.embedJpg(bytes); const page=output.addPage([image.width,image.height]); page.drawImage(image,{x:0,y:0,width:image.width,height:image.height}); }
+        filename="neuro-gambar-ke-pdf.pdf";
+      } else if (state.tool === "merge") {
           const up = document.createElement("button");
           up.type = "button"; up.textContent = "↑"; up.title = "Naikkan urutan";
           up.disabled = index === 0;
@@ -141,14 +156,16 @@
   }
 
   async function processPdf() {
-    if (!window.PDFLib) { setStatus("PDF engine belum termuat. Periksa koneksi internet lalu muat ulang halaman.", "error"); return; }
+    if (state.tool === "imagepdf" && !window.PDFLib) { setStatus("Mesin PDF belum termuat. Periksa koneksi internet.", "error"); return; }
+    if (state.tool === "pdfimage" && (!window.pdfjsLib || !window.JSZip)) { setStatus("Mesin konversi belum termuat. Periksa koneksi internet.", "error"); return; }
+    if (!window.PDFLib && !["pdfimage"].includes(state.tool)) { setStatus("PDF engine belum termuat. Periksa koneksi internet lalu muat ulang halaman.", "error"); return; }
     if (state.tool === "split" && $("splitAllPages").checked && !window.JSZip) { setStatus("Mesin ZIP belum termuat. Periksa koneksi internet lalu muat ulang halaman.", "error"); return; }
     const button = $("processBtn");
     button.disabled = true;
     button.textContent = "Memproses…";
     setStatus("Membaca dan memproses dokumen di browser Anda…", "working");
     try {
-      const { PDFDocument, StandardFonts, rgb, degrees } = PDFLib;
+      const { PDFDocument, StandardFonts, rgb, degrees } = window.PDFLib || {};
       let output;
       let filename = "neuro-pdf-hasil.pdf";
       if (state.tool === "merge") {
@@ -242,11 +259,11 @@
   $("matchBtn").addEventListener("click",async()=>{const b=$("matchBtn");b.disabled=true;b.textContent="Memproses…";try{await processMatchedPairs();}catch(e){setStatus(e.message||"Gagal menggabungkan file.","error");}finally{b.disabled=!state.cvFiles.length||!state.statementFiles.length;b.textContent="Gabungkan per orang →";}});
   input.addEventListener("change", () => {
     const selected = [...input.files];
-    const valid = selected.filter((file) => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"));
-    if (valid.length !== selected.length) setStatus("Hanya file PDF yang dapat dipilih.", "error");
+    const valid = state.tool === "imagepdf" ? selected.filter(file => ["image/jpeg","image/png"].includes(file.type) || /\.(jpe?g|png)$/i.test(file.name)) : selected.filter((file) => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"));
+    if (valid.length !== selected.length) setStatus(state.tool === "imagepdf" ? "Hanya gambar JPG dan PNG yang dapat dipilih." : "Hanya file PDF yang dapat dipilih.", "error");
     const tooLarge = valid.find((file) => file.size > 50 * 1024 * 1024);
     if (tooLarge) { setStatus("Ukuran " + tooLarge.name + " melebihi batas 50 MB.", "error"); return; }
-    state.files = state.tool === "merge" ? [...state.files, ...valid] : valid.slice(0, 1);
+    state.files = ["merge","imagepdf"].includes(state.tool) ? [...state.files, ...valid] : valid.slice(0, 1);
     renderFiles();
     if (valid.length) setStatus(valid.length + " file siap diproses.", "success");
     input.value = "";
@@ -256,9 +273,9 @@
   $("dropzone").addEventListener("drop", (event) => {
     event.preventDefault(); $("dropzone").classList.remove("dragging");
     const files = [...event.dataTransfer.files];
-    const valid = files.filter((file) => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"));
+    const valid = state.tool === "imagepdf" ? files.filter(file => ["image/jpeg","image/png"].includes(file.type) || /\.(jpe?g|png)$/i.test(file.name)) : files.filter((file) => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"));
     if (valid.some((file) => file.size > 50 * 1024 * 1024)) { setStatus("Ukuran setiap file maksimal 50 MB.", "error"); return; }
-    state.files = state.tool === "merge" ? [...state.files, ...valid] : valid.slice(0, 1);
+    state.files = ["merge","imagepdf"].includes(state.tool) ? [...state.files, ...valid] : valid.slice(0, 1);
     renderFiles();
     if (valid.length !== files.length) setStatus("Beberapa file diabaikan karena bukan PDF.", "error");
   });
