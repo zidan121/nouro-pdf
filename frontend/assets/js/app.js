@@ -99,6 +99,8 @@
 
   async function processMatchedPairs() {
     if (!window.PDFLib || !window.JSZip) throw new Error("Mesin PDF/ZIP belum termuat. Periksa koneksi internet.");
+    const { PDFDocument } = window.PDFLib;
+    const JSZip = window.JSZip;
     const cvMap = new Map(), statementMap = new Map();
     for (const file of state.cvFiles) { const key=normalizeFilename(file); if(cvMap.has(key)) throw new Error("Nama file CV duplikat: "+file.name); cvMap.set(key,file); }
     for (const file of state.statementFiles) { const key=normalizeFilename(file); if(statementMap.has(key)) throw new Error("Nama file Surat Pernyataan duplikat: "+file.name); statementMap.set(key,file); }
