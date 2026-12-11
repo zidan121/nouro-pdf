@@ -203,18 +203,18 @@
         const file=state.files[0],bytes=await file.arrayBuffer();let lines=[];
         if(state.tool==="wordpdf"){
           if(!window.mammoth) throw new Error("Pustaka Word belum termuat.");
-          const result=await window.mammoth.extractRawText({arrayBuffer:bytes});lines=result.value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+          const result=await window.mammoth.extractRawText({arrayBuffer:bytes});lines=result.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
         } else if(state.tool==="excelpdf"){
           if(!window.XLSX) throw new Error("Pustaka Excel belum termuat.");
           const wb=window.XLSX.read(bytes,{type:"array"});for(const name of wb.SheetNames){lines.push("LEMBAR: "+name);const rows=window.XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:""});rows.forEach(row=>lines.push(row.join(" | ")));}
         } else {
           if(!window.JSZip) throw new Error("Pustaka ZIP belum termuat.");
-          const zip=await window.JSZip.loadAsync(bytes),names=Object.keys(zip.files).filter(x=>/^ppt\\/slides\\slide\\d+\\.xml$/.test(x)).sort((a,b)=>Number(a.match(/slide(\\d+)/)[1])-Number(b.match(/slide(\\d+)/)[1]));
+          const zip=await window.JSZip.loadAsync(bytes),names=Object.keys(zip.files).filter(x=>/^ppt\\/slides\\slide\\d+\\.xml$/.test(x)).sort((a,b)=>Number(a.match(/slide(\d+)/)[1])-Number(b.match(/slide(\\d+)/)[1]));
           for(const name of names){const xml=await zip.file(name).async("text"),doc=new DOMParser().parseFromString(xml,"application/xml");lines.push("SLIDE "+name.match(/slide(\\d+)/)[1]);lines.push(...[...doc.getElementsByTagName("a:t")].map(n=>n.textContent));}
         }
         if(!lines.length) throw new Error("Tidak ada teks yang dapat diekspor.");
         output=await PDFDocument.create();const font=await output.embedFont(StandardFonts.Helvetica);let page=output.addPage([595,842]),y=800;
-        for(const line of lines){const words=String(line).replace(/[^\\x20-\\x7E]/g," ").match(/.{1,85}(?:\\s|$)|.{1,85}/g)||[" "];for(const part of words){if(y<45){page=output.addPage([595,842]);y=800;}page.drawText(part.trim()||" ",{x:42,y,size:10,font,color:rgb(.12,.15,.2)});y-=16;}}
+        for(const line of lines){const words=String(line).replace(/[^\x20-\x7E]/g," ").match(/.{1,85}(?:\\s|$)|.{1,85}/g)||[" "];for(const part of words){if(y<45){page=output.addPage([595,842]);y=800;}page.drawText(part.trim()||" ",{x:42,y,size:10,font,color:rgb(.12,.15,.2)});y-=16;}}
         filename="neuro-office-ke-pdf.pdf";
       } else if (state.tool === "pdfimage") {
         if (state.files.length !== 1) throw new Error("Pilih satu file PDF.");
