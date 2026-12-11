@@ -6,7 +6,6 @@ use axum::{
     Json,
     Router,
 };
-use redis::AsyncCommands;
 use serde::Serialize;
 use sqlx::{migrate::Migrator, postgres::PgPoolOptions, PgPool};
 use std::{env, net::SocketAddr, time::Duration};
@@ -104,12 +103,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let redis = redis::Client::open(redis_url)?;
     let mut redis_connection = redis.get_multiplexed_async_connection().await?;
-    let pong: String = redis_connection.get("neuro_pdf:startup_probe").await
-        .unwrap_or_else(|_| String::new());
-    let _: String = redis::cmd("PING")
+    let pong: String = redis::cmd("PING")
         .query_async(&mut redis_connection)
         .await?;
-    let _ = pong;
+    if pong != "PONG" {
+        return Err("Redis health check returned an unexpected response".into());
+    }
     tracing::info!("Redis connection verified");
 
     let state = AppState {
