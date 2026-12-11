@@ -1,0 +1,192 @@
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const state = { tool: "merge", files: [] };
+  const config = {
+    merge: { title: "Gabungkan PDF", desc: "Pilih dua atau lebih file PDF. Semua halaman akan digabung sesuai urutan file.", icon: "＋", multiple: true },
+    split: { title: "Pisahkan PDF", desc: "Pilih satu PDF lalu tentukan halaman yang ingin diekstrak menjadi file baru.", icon: "▤", multiple: false },
+    remove: { title: "Hapus halaman PDF", desc: "Pilih satu PDF lalu masukkan nomor halaman yang ingin dihapus.", icon: "－", multiple: false },
+    reorder: { title: "Susun ulang halaman", desc: "Pilih satu PDF lalu masukkan urutan nomor halaman yang baru.", icon: "↕", multiple: false }
+  };
+
+  const input = $("fileInput");
+  const tabs = [...document.querySelectorAll(".tab")];
+
+  function setStatus(message, kind = "") {
+    $("status").textContent = message;
+    $("status").className = "status" + (kind ? " " + kind : "");
+  }
+
+  function setTool(tool) {
+    state.tool = tool;
+    state.files = [];
+    input.value = "";
+    tabs.forEach((tab) => {
+      const active = tab.dataset.tool === tool;
+      tab.classList.toggle("active", active);
+      tab.setAttribute("aria-selected", String(active));
+    });
+    const item = config[tool];
+    $("toolTitle").textContent = item.title;
+    $("toolDescription").textContent = item.desc;
+    $("toolIcon").textContent = item.icon;
+    input.multiple = item.multiple;
+    $("options").classList.toggle("hidden", tool === "merge");
+    $("rangeLabel").textContent = tool === "remove" ? "Halaman yang akan dihapus" : "Halaman yang akan diambil";
+    $("rangeHelp").textContent = tool === "remove"
+      ? "Contoh: 2, 4-6. Halaman yang disebutkan akan dihapus."
+      : "Contoh: 1-3, 5, 8-10. Rentang ini akan diekstrak menjadi PDF baru.";
+    $("rangeLabel").classList.toggle("hidden", tool === "reorder");
+    $("pageRange").classList.toggle("hidden", tool === "reorder");
+    $("rangeHelp").classList.toggle("hidden", tool === "reorder");
+    $("orderLabel").classList.toggle("hidden", tool !== "reorder");
+    $("pageOrder").classList.toggle("hidden", tool !== "reorder");
+    $("orderHelp").classList.toggle("hidden", tool !== "reorder");
+    renderFiles();
+    setStatus("");
+  }
+
+  function renderFiles() {
+    const list = $("fileList");
+    list.replaceChildren();
+    if (!state.files.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty";
+      empty.textContent = "Belum ada file yang dipilih.";
+      list.append(empty);
+    } else {
+      state.files.forEach((file, index) => {
+        const row = document.createElement("div");
+        row.className = "file-row";
+        const name = document.createElement("span");
+        name.className = "file-name";
+        name.textContent = file.name;
+        const size = document.createElement("small");
+        size.textContent = (file.size / 1024 / 1024).toFixed(2) + " MB";
+        row.append(name, size);
+        if (state.tool === "merge") {
+          const up = document.createElement("button");
+          up.type = "button"; up.textContent = "↑"; up.title = "Naikkan urutan";
+          up.disabled = index === 0;
+          up.addEventListener("click", () => { [state.files[index - 1], state.files[index]] = [state.files[index], state.files[index - 1]]; renderFiles(); });
+          const down = document.createElement("button");
+          down.type = "button"; down.textContent = "↓"; down.title = "Turunkan urutan";
+          down.disabled = index === state.files.length - 1;
+          down.addEventListener("click", () => { [state.files[index + 1], state.files[index]] = [state.files[index], state.files[index + 1]]; renderFiles(); });
+          row.append(up, down);
+        }
+        const remove = document.createElement("button");
+        remove.type = "button"; remove.textContent = "×"; remove.title = "Hapus dari daftar";
+        remove.addEventListener("click", () => { state.files.splice(index, 1); renderFiles(); });
+        row.append(remove);
+        list.append(row);
+      });
+    }
+    $("processBtn").disabled = !state.files.length;
+  }
+
+  function parsePages(value, total) {
+    const pages = [];
+    for (const raw of value.split(",")) {
+      const part = raw.trim();
+      if (!part) continue;
+      const match = part.match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+      if (!match) throw new Error("Format halaman tidak valid. Gunakan contoh 1-3, 5, 8.");
+      const start = Number(match[1]);
+      const end = Number(match[2] || match[1]);
+      if (start < 1 || end < start || end > total) throw new Error("Nomor halaman harus berada antara 1 dan " + total + ".");
+      for (let page = start; page <= end; page++) pages.push(page - 1);
+    }
+    if (!pages.length) throw new Error("Masukkan nomor halaman terlebih dahulu.");
+    if (new Set(pages).size !== pages.length) throw new Error("Ada nomor halaman yang ditulis lebih dari sekali.");
+    return pages;
+  }
+
+  async function processPdf() {
+    if (!window.PDFLib) { setStatus("PDF engine belum termuat. Periksa koneksi internet lalu muat ulang halaman.", "error"); return; }
+    const button = $("processBtn");
+    button.disabled = true;
+    button.textContent = "Memproses…";
+    setStatus("Membaca dan memproses dokumen di browser Anda…", "working");
+    try {
+      const { PDFDocument } = PDFLib;
+      let output;
+      let filename = "neuro-pdf-hasil.pdf";
+      if (state.tool === "merge") {
+        if (state.files.length < 2) throw new Error("Pilih minimal dua file PDF untuk digabung.");
+        output = await PDFDocument.create();
+        for (const file of state.files) {
+          const source = await PDFDocument.load(await file.arrayBuffer());
+          const pages = await output.copyPages(source, source.getPageIndices());
+          pages.forEach((page) => output.addPage(page));
+        }
+        filename = "neuro-pdf-gabungan.pdf";
+      } else {
+        if (state.files.length !== 1) throw new Error("Pilih tepat satu file PDF.");
+        const source = await PDFDocument.load(await state.files[0].arrayBuffer());
+        const total = source.getPageCount();
+        if (state.tool === "split") {
+          const selected = parsePages($("pageRange").value, total);
+          output = await PDFDocument.create();
+          const pages = await output.copyPages(source, selected);
+          pages.forEach((page) => output.addPage(page));
+          filename = "neuro-pdf-halaman-terpilih.pdf";
+        } else if (state.tool === "remove") {
+          const removed = new Set(parsePages($("pageRange").value, total));
+          if (removed.size >= total) throw new Error("Tidak bisa menghapus semua halaman PDF.");
+          output = await PDFDocument.create();
+          const keep = source.getPageIndices().filter((index) => !removed.has(index));
+          const pages = await output.copyPages(source, keep);
+          pages.forEach((page) => output.addPage(page));
+          filename = "neuro-pdf-halaman-dihapus.pdf";
+        } else {
+          const order = parsePages($("pageOrder").value, total);
+          if (order.length !== total) throw new Error("Masukkan seluruh " + total + " halaman tepat satu kali.");
+          output = await PDFDocument.create();
+          const pages = await output.copyPages(source, order);
+          pages.forEach((page) => output.addPage(page));
+          filename = "neuro-pdf-urutan-baru.pdf";
+        }
+      }
+      const bytes = await output.save();
+      const blob = new Blob([bytes], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url; link.download = filename;
+      document.body.append(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      setStatus("Berhasil! File hasil sudah diunduh ke perangkat Anda.", "success");
+    } catch (error) {
+      setStatus(error && error.message ? error.message : "Terjadi kesalahan saat memproses PDF.", "error");
+    } finally {
+      button.disabled = !state.files.length;
+      button.textContent = "Proses PDF →";
+    }
+  }
+
+  tabs.forEach((tab) => tab.addEventListener("click", () => setTool(tab.dataset.tool)));
+  input.addEventListener("change", () => {
+    const selected = [...input.files];
+    const valid = selected.filter((file) => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"));
+    if (valid.length !== selected.length) setStatus("Hanya file PDF yang dapat dipilih.", "error");
+    const tooLarge = valid.find((file) => file.size > 50 * 1024 * 1024);
+    if (tooLarge) { setStatus("Ukuran " + tooLarge.name + " melebihi batas 50 MB.", "error"); return; }
+    state.files = state.tool === "merge" ? [...state.files, ...valid] : valid.slice(0, 1);
+    renderFiles();
+    if (valid.length) setStatus(valid.length + " file siap diproses.", "success");
+    input.value = "";
+  });
+  $("dropzone").addEventListener("dragover", (event) => { event.preventDefault(); $("dropzone").classList.add("dragging"); });
+  $("dropzone").addEventListener("dragleave", () => $("dropzone").classList.remove("dragging"));
+  $("dropzone").addEventListener("drop", (event) => {
+    event.preventDefault(); $("dropzone").classList.remove("dragging");
+    const files = [...event.dataTransfer.files];
+    const valid = files.filter((file) => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"));
+    if (valid.some((file) => file.size > 50 * 1024 * 1024)) { setStatus("Ukuran setiap file maksimal 50 MB.", "error"); return; }
+    state.files = state.tool === "merge" ? [...state.files, ...valid] : valid.slice(0, 1);
+    renderFiles();
+    if (valid.length !== files.length) setStatus("Beberapa file diabaikan karena bukan PDF.", "error");
+  });
+  $("clearBtn").addEventListener("click", () => { state.files = []; input.value = ""; renderFiles(); setStatus(""); });
+  $("processBtn").addEventListener("click", processPdf);
+  setTool("merge");
+})();
