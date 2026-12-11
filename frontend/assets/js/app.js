@@ -36,6 +36,9 @@
       ? "Contoh: 2, 4-6. Halaman yang disebutkan akan dihapus."
       : "Contoh: 1-3, 5, 8-10. Rentang ini akan diekstrak menjadi PDF baru.";
     $("rangeLabel").classList.toggle("hidden", tool === "reorder");
+    $("splitAllLabel").classList.toggle("hidden", tool !== "split");
+    $("splitAllHelp").classList.toggle("hidden", tool !== "split");
+    $("splitAllPages").checked = false;
     $("pageRange").classList.toggle("hidden", tool === "reorder");
     $("rangeHelp").classList.toggle("hidden", tool === "reorder");
     $("orderLabel").classList.toggle("hidden", tool !== "reorder");
@@ -103,6 +106,7 @@
 
   async function processPdf() {
     if (!window.PDFLib) { setStatus("PDF engine belum termuat. Periksa koneksi internet lalu muat ulang halaman.", "error"); return; }
+    if (state.tool === "split" && $("splitAllPages").checked && !window.JSZip) { setStatus("Mesin ZIP belum termuat. Periksa koneksi internet lalu muat ulang halaman.", "error"); return; }
     const button = $("processBtn");
     button.disabled = true;
     button.textContent = "Memproses…";
@@ -125,6 +129,25 @@
         const source = await PDFDocument.load(await state.files[0].arrayBuffer());
         const total = source.getPageCount();
         if (state.tool === "split") {
+          if ($("splitAllPages").checked) {
+            const zip = new JSZip();
+            for (let index = 0; index < total; index++) {
+              const pagePdf = await PDFDocument.create();
+              const [page] = await pagePdf.copyPages(source, [index]);
+              pagePdf.addPage(page);
+              const pageBytes = await pagePdf.save();
+              zip.file("halaman-" + (index + 1) + ".pdf", pageBytes);
+              setStatus("Membuat PDF halaman " + (index + 1) + " dari " + total + "…", "working");
+            }
+            const zipBlob = await zip.generateAsync({ type: "blob" });
+            const zipUrl = URL.createObjectURL(zipBlob);
+            const zipLink = document.createElement("a");
+            zipLink.href = zipUrl; zipLink.download = "neuro-pdf-semua-halaman.zip";
+            document.body.append(zipLink); zipLink.click(); zipLink.remove();
+            setTimeout(() => URL.revokeObjectURL(zipUrl), 30000);
+            setStatus("Berhasil! " + total + " file PDF sudah dikemas dalam ZIP dan diunduh.", "success");
+            return;
+          }
           const selected = parsePages($("pageRange").value, total);
           output = await PDFDocument.create();
           const pages = await output.copyPages(source, selected);
