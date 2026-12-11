@@ -189,7 +189,7 @@
         output = await PDFDocument.create();
         for (const file of state.files) {
           const bytes = await file.arrayBuffer();
-          const image = file.type === "image/png" || /\\.png$/i.test(file.name) ? await output.embedPng(bytes) : await output.embedJpg(bytes);
+          const image = file.type === "image/png" || /\.png$/i.test(file.name) ? await output.embedPng(bytes) : await output.embedJpg(bytes);
           const page = output.addPage([image.width, image.height]);
           page.drawImage(image, { x: 0, y: 0, width: image.width, height: image.height });
         }
