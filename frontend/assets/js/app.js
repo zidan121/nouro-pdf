@@ -52,12 +52,12 @@
     $("rangeHelp").textContent = tool === "remove"
       ? "Contoh: 2, 4-6. Halaman yang disebutkan akan dihapus."
       : "Contoh: 1-3, 5, 8-10. Rentang ini akan diekstrak menjadi PDF baru.";
-    $("rangeLabel").classList.toggle("hidden", tool === "reorder");
+    $("rangeLabel").classList.toggle("hidden", !["split","remove"].includes(tool));
     $("splitAllLabel").style.display = tool === "split" ? "flex" : "none";
     $("splitAllHelp").style.display = tool === "split" ? "block" : "none";
     $("splitAllPages").checked = false;
-    $("pageRange").classList.toggle("hidden", tool === "reorder");
-    $("rangeHelp").classList.toggle("hidden", tool === "reorder");
+    $("pageRange").classList.toggle("hidden", !["split","remove"].includes(tool));
+    $("rangeHelp").classList.toggle("hidden", !["split","remove"].includes(tool));
     $("orderLabel").classList.toggle("hidden", tool !== "reorder");
     $("pageOrder").classList.toggle("hidden", tool !== "reorder");
     $("orderHelp").classList.toggle("hidden", tool !== "reorder");
