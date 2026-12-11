@@ -1,11 +1,12 @@
 (() => {
   const $ = (id) => document.getElementById(id);
-  const state = { tool: "merge", files: [] };
+  const state = { tool: "merge", files: [], cvFiles: [], statementFiles: [] };
   const config = {
     merge: { title: "Gabungkan PDF", desc: "Pilih dua atau lebih file PDF. Semua halaman akan digabung sesuai urutan file.", icon: "＋", multiple: true },
     split: { title: "Pisahkan PDF", desc: "Pilih satu PDF lalu tentukan halaman yang ingin diekstrak menjadi file baru.", icon: "▤", multiple: false },
     remove: { title: "Hapus halaman PDF", desc: "Pilih satu PDF lalu masukkan nomor halaman yang ingin dihapus.", icon: "－", multiple: false },
-    reorder: { title: "Susun ulang halaman", desc: "Pilih satu PDF lalu masukkan urutan nomor halaman yang baru.", icon: "↕", multiple: false }
+    reorder: { title: "Susun ulang halaman", desc: "Pilih satu PDF lalu masukkan urutan nomor halaman yang baru.", icon: "↕", multiple: false },
+    match: { title: "Gabungkan PDF per orang", desc: "Cocokkan CV dan Surat Pernyataan berdasarkan nama file yang sama.", icon: "⇄", multiple: false }
   };
 
   const input = $("fileInput");
@@ -30,6 +31,13 @@
     $("toolDescription").textContent = item.desc;
     $("toolIcon").textContent = item.icon;
     input.multiple = item.multiple;
+    const matching = tool === "match";
+    $("matchPanel").style.display = matching ? "grid" : "none";
+    $("dropzone").style.display = matching ? "none" : "flex";
+    $("fileList").style.display = matching ? "none" : "block";
+    $("options").style.display = matching ? "none" : "";
+    $("clearBtn").style.display = matching ? "none" : "";
+    $("processBtn").style.display = matching ? "none" : "";
     $("options").classList.toggle("hidden", tool === "merge");
     $("rangeLabel").textContent = tool === "remove" ? "Halaman yang akan dihapus" : "Halaman yang akan diambil";
     $("rangeHelp").textContent = tool === "remove"
@@ -85,6 +93,23 @@
       });
     }
     $("processBtn").disabled = !state.files.length;
+  }
+
+  function normalizeFilename(file) { return file.name.replace(/\.pdf$/i, "").trim().replace(/\s+/g, " ").toLocaleLowerCase("id"); }
+
+  async function processMatchedPairs() {
+    if (!window.PDFLib || !window.JSZip) throw new Error("Mesin PDF/ZIP belum termuat. Periksa koneksi internet.");
+    const cvMap = new Map(), statementMap = new Map();
+    for (const file of state.cvFiles) { const key=normalizeFilename(file); if(cvMap.has(key)) throw new Error("Nama file CV duplikat: "+file.name); cvMap.set(key,file); }
+    for (const file of state.statementFiles) { const key=normalizeFilename(file); if(statementMap.has(key)) throw new Error("Nama file Surat Pernyataan duplikat: "+file.name); statementMap.set(key,file); }
+    const matched=[...cvMap.keys()].filter(key=>statementMap.has(key));
+    const onlyCv=[...cvMap.keys()].filter(key=>!statementMap.has(key));
+    const onlyStatement=[...statementMap.keys()].filter(key=>!cvMap.has(key));
+    if(!matched.length) throw new Error("Tidak ada nama file yang cocok. Pastikan nama PDF di kedua folder sama.");
+    const zip=new JSZip();
+    for(let i=0;i<matched.length;i++) { const key=matched[i], cv=cvMap.get(key), statement=statementMap.get(key), merged=await PDFDocument.create(); for(const file of [cv,statement]) { const source=await PDFDocument.load(await file.arrayBuffer()); const pages=await merged.copyPages(source,source.getPageIndices()); pages.forEach(page=>merged.addPage(page)); } zip.file(cv.name.replace(/\.pdf$/i,"")+".pdf",await merged.save()); setStatus("Menggabungkan "+(i+1)+" dari "+matched.length+": "+cv.name,"working"); }
+    const blob=await zip.generateAsync({type:"blob"}), url=URL.createObjectURL(blob), a=document.createElement("a"); a.href=url; a.download="NEURO-PDF-Gabungan-per-Orang.zip"; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),30000);
+    let msg="Berhasil! "+matched.length+" PDF per orang dibuat dan dikemas dalam ZIP."; if(onlyCv.length||onlyStatement.length) msg+=" Tidak cocok: "+onlyCv.length+" CV dan "+onlyStatement.length+" Surat Pernyataan."; setStatus(msg,"success");
   }
 
   function parsePages(value, total) {
@@ -187,6 +212,10 @@
   }
 
   tabs.forEach((tab) => tab.addEventListener("click", () => setTool(tab.dataset.tool)));
+  function updateFolderCounts(){ $("cvCount").textContent=state.cvFiles.length+" file PDF dipilih"; $("statementCount").textContent=state.statementFiles.length+" file PDF dipilih"; $("matchBtn").disabled=!state.cvFiles.length||!state.statementFiles.length; }
+  $("cvFolder").addEventListener("change",()=>{state.cvFiles=[...$("cvFolder").files].filter(f=>f.name.toLowerCase().endsWith(".pdf"));updateFolderCounts();});
+  $("statementFolder").addEventListener("change",()=>{state.statementFiles=[...$("statementFolder").files].filter(f=>f.name.toLowerCase().endsWith(".pdf"));updateFolderCounts();});
+  $("matchBtn").addEventListener("click",async()=>{const b=$("matchBtn");b.disabled=true;b.textContent="Memproses…";try{await processMatchedPairs();}catch(e){setStatus(e.message||"Gagal menggabungkan file.","error");}finally{b.disabled=!state.cvFiles.length||!state.statementFiles.length;b.textContent="Gabungkan per orang →";}});
   input.addEventListener("change", () => {
     const selected = [...input.files];
     const valid = selected.filter((file) => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"));
