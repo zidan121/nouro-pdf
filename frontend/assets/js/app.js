@@ -37,6 +37,9 @@
     $("toolIcon").textContent = item.icon;
     input.multiple = item.multiple;
     input.accept = tool === "imagepdf" ? "image/jpeg,image/png,.jpg,.jpeg,.png" : "application/pdf,.pdf";
+    $("dropTitle").textContent = tool === "imagepdf" ? "Tarik gambar JPG atau PNG ke sini" : "Tarik file PDF ke sini";
+    $("dropHint").textContent = tool === "imagepdf" ? "Pilih satu atau beberapa gambar dari perangkat" : "atau klik untuk memilih file dari perangkat";
+    $("dropLimit").textContent = tool === "imagepdf" ? "Format JPG / PNG · Maksimal 50 MB per gambar" : "Format PDF · Maksimal 50 MB per file";
     const matching = tool === "match";
     const extra = ["rotate","number","watermark"].includes(tool);
     $("extraOptions").style.display = extra ? "grid" : "none";
