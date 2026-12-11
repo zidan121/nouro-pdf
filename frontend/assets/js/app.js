@@ -11,7 +11,14 @@
     number: { title: "Tambah nomor halaman", desc: "Tambahkan nomor halaman otomatis ke dokumen PDF.", icon: "№", multiple: false },
     watermark: { title: "Tambah watermark", desc: "Tambahkan tanda air teks pada setiap halaman PDF.", icon: "T", multiple: false },
     imagepdf: { title: "Gambar ke PDF", desc: "Gabungkan beberapa gambar JPG atau PNG menjadi satu dokumen PDF.", icon: "▧", multiple: true },
-    pdfimage: { title: "PDF ke JPG", desc: "Ubah setiap halaman PDF menjadi gambar JPG dan unduh dalam ZIP.", icon: "▤", multiple: false }
+    pdfimage: { title: "PDF ke JPG", desc: "Ubah setiap halaman PDF menjadi gambar JPG dan unduh dalam ZIP.", icon: "▤", multiple: false },
+    compress: { title: "Kompres PDF", desc: "Kurangi ukuran PDF dengan mengoptimalkan halaman menjadi gambar. Hasil berupa PDF berbasis gambar.", icon: "⇩", multiple: false },
+    pdfword: { title: "PDF ke Word", desc: "Ekstrak teks PDF ke dokumen Word yang dapat diedit. Tata letak kompleks mungkin berubah.", icon: "W", multiple: false },
+    wordpdf: { title: "Word ke PDF", desc: "Buat PDF dari teks dokumen Word. Versi awal mempertahankan teks, bukan tata letak asli.", icon: "W", multiple: false },
+    pdfexcel: { title: "PDF ke Excel", desc: "Ekstrak teks PDF ke lembar Excel, satu baris teks per baris spreadsheet.", icon: "X", multiple: false },
+    excelpdf: { title: "Excel ke PDF", desc: "Ekspor isi lembar kerja Excel menjadi PDF berbasis teks.", icon: "X", multiple: false },
+    pdfppt: { title: "PDF ke PowerPoint", desc: "Buat slide PowerPoint dari halaman PDF sebagai gambar.", icon: "P", multiple: false },
+    pptpdf: { title: "PowerPoint ke PDF", desc: "Ekstrak teks slide PowerPoint menjadi PDF. Tata letak dan gambar belum dipertahankan.", icon: "P", multiple: false }
   };
 
   const input = $("fileInput");
@@ -36,12 +43,14 @@
     $("toolDescription").textContent = item.desc;
     $("toolIcon").textContent = item.icon;
     input.multiple = item.multiple;
-    input.accept = tool === "imagepdf" ? "image/jpeg,image/png,.jpg,.jpeg,.png" : "application/pdf,.pdf";
-    $("dropTitle").textContent = tool === "imagepdf" ? "Tarik gambar JPG atau PNG ke sini" : "Tarik file PDF ke sini";
-    $("dropHint").textContent = tool === "imagepdf" ? "Pilih satu atau beberapa gambar dari perangkat" : "atau klik untuk memilih file dari perangkat";
-    $("dropLimit").textContent = tool === "imagepdf" ? "Format JPG / PNG · Maksimal 50 MB per gambar" : "Format PDF · Maksimal 50 MB per file";
+    input.accept = tool === "imagepdf" ? "image/jpeg,image/png,.jpg,.jpeg,.png" : tool === "wordpdf" ? ".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" : tool === "excelpdf" ? ".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" : tool === "pptpdf" ? ".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" : "application/pdf,.pdf";
+    $("dropTitle").textContent = tool === "imagepdf" ? "Tarik gambar JPG atau PNG ke sini" : ["wordpdf","excelpdf","pptpdf"].includes(tool) ? "Tarik file Office ke sini" : "Tarik file PDF ke sini";
+    $("dropHint").textContent = tool === "imagepdf" ? "Pilih satu atau beberapa gambar dari perangkat" : ["wordpdf","excelpdf","pptpdf"].includes(tool) ? "Pilih dokumen Office dari perangkat" : "atau klik untuk memilih file dari perangkat";
+    $("dropLimit").textContent = tool === "imagepdf" ? "Format JPG / PNG · Maksimal 50 MB per gambar" : ["wordpdf","excelpdf","pptpdf"].includes(tool) ? "Format DOCX / XLSX / PPTX · Maksimal 50 MB" : "Format PDF · Maksimal 50 MB per file";
     const matching = tool === "match";
-    const extra = ["rotate","number","watermark"].includes(tool);
+    const officeInput = ["wordpdf","excelpdf","pptpdf"].includes(tool);
+    const extra = ["rotate","number","watermark","compress"].includes(tool);
+    $("compressQualityLabel").style.display = tool === "compress" ? "block" : "none"; $("compressQuality").style.display = tool === "compress" ? "block" : "none";
     $("extraOptions").style.display = extra ? "grid" : "none";
     $("rotationLabel").style.display = tool === "rotate" ? "block" : "none"; $("rotation").style.display = tool === "rotate" ? "block" : "none";
     $("watermarkLabel").style.display = tool === "watermark" ? "block" : "none"; $("watermarkText").style.display = tool === "watermark" ? "block" : "none";
@@ -146,7 +155,10 @@
     return pages;
   }
 
+  function downloadBlob(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+
   async function processPdf() {
+    if (["pdfword","pdfexcel","pdfppt","compress","wordpdf","excelpdf","pptpdf"].includes(state.tool) && !window.pdfjsLib && ["pdfword","pdfexcel","pdfppt","compress"].includes(state.tool)) { setStatus("Mesin PDF belum termuat. Periksa koneksi internet.", "error"); return; }
     if (state.tool === "imagepdf" && !window.PDFLib) { setStatus("Mesin PDF belum termuat. Periksa koneksi internet.", "error"); return; }
     if (state.tool === "pdfimage" && (!window.pdfjsLib || !window.JSZip)) { setStatus("Mesin konversi belum termuat. Periksa koneksi internet.", "error"); return; }
     if (!window.PDFLib && !["pdfimage"].includes(state.tool)) { setStatus("PDF engine belum termuat. Periksa koneksi internet lalu muat ulang halaman.", "error"); return; }
@@ -159,7 +171,52 @@
       const { PDFDocument, StandardFonts, rgb, degrees } = window.PDFLib || {};
       let output;
       let filename = "neuro-pdf-hasil.pdf";
-      if (state.tool === "pdfimage") {
+      if (["pdfword","pdfexcel","pdfppt","compress"].includes(state.tool)) {
+        if (state.files.length !== 1) throw new Error("Pilih satu file PDF.");
+        if (!window.pdfjsLib) throw new Error("Mesin PDF.js belum termuat.");
+        const pdfjs=window.pdfjsLib; pdfjs.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+        const pdf=await pdfjs.getDocument({data:await state.files[0].arrayBuffer()}).promise;
+        if(state.tool==="pdfword" || state.tool==="pdfexcel") {
+          const lines=[];
+          for(let n=1;n<=pdf.numPages;n++){const page=await pdf.getPage(n),tc=await page.getTextContent();lines.push(...tc.items.filter(x=>x.str&&x.str.trim()).map(x=>x.str.trim()));setStatus("Mengekstrak teks halaman "+n+" dari "+pdf.numPages+"…","working");}
+          if(!lines.length) throw new Error("Tidak ditemukan teks. PDF hasil scan memerlukan OCR.");
+          if(state.tool==="pdfword"){
+            if(!window.docx) throw new Error("Pustaka Word belum termuat.");
+            const children=lines.map(line=>new window.docx.Paragraph({children:[new window.docx.TextRun(line)]}));
+            const doc=new window.docx.Document({sections:[{children}]});const blob=await window.docx.Packer.toBlob(doc);downloadBlob(blob,"neuro-pdf-ke-word.docx");setStatus("Berhasil! Dokumen Word berisi teks PDF sudah diunduh.","success");return;
+          } else {
+            if(!window.XLSX) throw new Error("Pustaka Excel belum termuat.");
+            const wb=window.XLSX.utils.book_new(),ws=window.XLSX.utils.aoa_to_sheet([["Halaman","Teks"],...lines.map((t,i)=>[i+1,t])]);window.XLSX.utils.book_append_sheet(wb,ws,"Teks PDF");window.XLSX.writeFile(wb,"neuro-pdf-ke-excel.xlsx");setStatus("Berhasil! Teks PDF diekspor ke Excel.","success");return;
+          }
+        }
+        if(state.tool==="pdfppt"){
+          if(!window.PptxGenJS) throw new Error("Pustaka PowerPoint belum termuat.");
+          const pptx=new window.PptxGenJS();pptx.layout="LAYOUT_WIDE";
+          for(let n=1;n<=pdf.numPages;n++){const page=await pdf.getPage(n),vp=page.getViewport({scale:1.5}),canvas=document.createElement("canvas");canvas.width=vp.width;canvas.height=vp.height;await page.render({canvasContext:canvas.getContext("2d"),viewport:vp}).promise;const slide=pptx.addSlide();slide.addImage({data:canvas.toDataURL("image/jpeg",0.88),x:0,y:0,w:13.333,h:7.5});canvas.width=canvas.height=1;setStatus("Membuat slide "+n+" dari "+pdf.numPages+"…","working");}
+          await pptx.writeFile({fileName:"neuro-pdf-ke-powerpoint.pptx"});setStatus("Berhasil! Presentasi PowerPoint sudah diunduh.","success");return;
+        }
+        const quality=Number($("compressQuality").value),out=await PDFDocument.create();
+        for(let n=1;n<=pdf.numPages;n++){const page=await pdf.getPage(n),vp=page.getViewport({scale:1.25}),canvas=document.createElement("canvas");canvas.width=Math.ceil(vp.width);canvas.height=Math.ceil(vp.height);await page.render({canvasContext:canvas.getContext("2d"),viewport:vp}).promise;const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",quality));const img=await out.embedJpg(await blob.arrayBuffer());const p=out.addPage([img.width,img.height]);p.drawImage(img,{x:0,y:0,width:img.width,height:img.height});canvas.width=canvas.height=1;setStatus("Mengompres halaman "+n+" dari "+pdf.numPages+"…","working");}
+        output=out;filename="neuro-pdf-terkompres.pdf";
+      } else if (["wordpdf","excelpdf","pptpdf"].includes(state.tool)) {
+        if(state.files.length!==1) throw new Error("Pilih satu file Office.");
+        const file=state.files[0],bytes=await file.arrayBuffer();let lines=[];
+        if(state.tool==="wordpdf"){
+          if(!window.mammoth) throw new Error("Pustaka Word belum termuat.");
+          const result=await window.mammoth.extractRawText({arrayBuffer:bytes});lines=result.value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+        } else if(state.tool==="excelpdf"){
+          if(!window.XLSX) throw new Error("Pustaka Excel belum termuat.");
+          const wb=window.XLSX.read(bytes,{type:"array"});for(const name of wb.SheetNames){lines.push("LEMBAR: "+name);const rows=window.XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:""});rows.forEach(row=>lines.push(row.join(" | ")));}
+        } else {
+          if(!window.JSZip) throw new Error("Pustaka ZIP belum termuat.");
+          const zip=await window.JSZip.loadAsync(bytes),names=Object.keys(zip.files).filter(x=>/^ppt\\/slides\\slide\\d+\\.xml$/.test(x)).sort((a,b)=>Number(a.match(/slide(\\d+)/)[1])-Number(b.match(/slide(\\d+)/)[1]));
+          for(const name of names){const xml=await zip.file(name).async("text"),doc=new DOMParser().parseFromString(xml,"application/xml");lines.push("SLIDE "+name.match(/slide(\\d+)/)[1]);lines.push(...[...doc.getElementsByTagName("a:t")].map(n=>n.textContent));}
+        }
+        if(!lines.length) throw new Error("Tidak ada teks yang dapat diekspor.");
+        output=await PDFDocument.create();const font=await output.embedFont(StandardFonts.Helvetica);let page=output.addPage([595,842]),y=800;
+        for(const line of lines){const words=String(line).replace(/[^\\x20-\\x7E]/g," ").match(/.{1,85}(?:\\s|$)|.{1,85}/g)||[" "];for(const part of words){if(y<45){page=output.addPage([595,842]);y=800;}page.drawText(part.trim()||" ",{x:42,y,size:10,font,color:rgb(.12,.15,.2)});y-=16;}}
+        filename="neuro-office-ke-pdf.pdf";
+      } else if (state.tool === "pdfimage") {
         if (state.files.length !== 1) throw new Error("Pilih satu file PDF.");
         if (!window.pdfjsLib || !window.JSZip) throw new Error("Mesin konversi belum termuat. Periksa koneksi internet.");
         const pdfjs = window.pdfjsLib;
@@ -303,7 +360,7 @@
     if (valid.some((file) => file.size > 50 * 1024 * 1024)) { setStatus("Ukuran setiap file maksimal 50 MB.", "error"); return; }
     state.files = ["merge","imagepdf"].includes(state.tool) ? [...state.files, ...valid] : valid.slice(0, 1);
     renderFiles();
-    if (valid.length !== files.length) setStatus("Beberapa file diabaikan karena bukan PDF.", "error");
+    if (valid.length !== files.length) setStatus("Beberapa file diabaikan karena format tidak sesuai.", "error");
   });
   $("clearBtn").addEventListener("click", () => { state.files = []; input.value = ""; renderFiles(); setStatus(""); });
   $("processBtn").addEventListener("click", processPdf);
