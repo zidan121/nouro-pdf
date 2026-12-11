@@ -89,19 +89,7 @@
         const size = document.createElement("small");
         size.textContent = (file.size / 1024 / 1024).toFixed(2) + " MB";
         row.append(name, size);
-        if (state.tool === "pdfimage") {
-        if (state.files.length !== 1) throw new Error("Pilih satu file PDF.");
-        const pdfjs = window.pdfjsLib; pdfjs.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
-        const pdf = await pdfjs.getDocument({data: await state.files[0].arrayBuffer()}).promise;
-        const zip = new JSZip();
-        for (let n=1;n<=pdf.numPages;n++) { const page=await pdf.getPage(n); const viewport=page.getViewport({scale:1.6}); const canvas=document.createElement("canvas"); canvas.width=Math.ceil(viewport.width); canvas.height=Math.ceil(viewport.height); await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise; const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",0.88)); if(!blob) throw new Error("Gagal membuat gambar halaman "+n); zip.file("halaman-"+String(n).padStart(3,"0")+".jpg",blob); setStatus("Mengubah halaman "+n+" dari "+pdf.numPages+"…","working"); canvas.width=canvas.height=1; }
-        const zipBlob=await zip.generateAsync({type:"blob"}); const zipUrl=URL.createObjectURL(zipBlob); const a=document.createElement("a"); a.href=zipUrl; a.download="neuro-pdf-ke-jpg.zip"; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(zipUrl),30000); setStatus("Berhasil! "+pdf.numPages+" gambar JPG dikemas dalam ZIP.","success"); return;
-      } else if (state.tool === "imagepdf") {
-        if (!state.files.length) throw new Error("Pilih minimal satu gambar.");
-        output=await PDFDocument.create();
-        for (const file of state.files) { const bytes=await file.arrayBuffer(); const image=file.type==="image/png"||/\.png$/i.test(file.name)?await output.embedPng(bytes):await output.embedJpg(bytes); const page=output.addPage([image.width,image.height]); page.drawImage(image,{x:0,y:0,width:image.width,height:image.height}); }
-        filename="neuro-gambar-ke-pdf.pdf";
-      } else if (state.tool === "merge") {
+        if (state.tool === "merge" || state.tool === "imagepdf") {
           const up = document.createElement("button");
           up.type = "button"; up.textContent = "↑"; up.title = "Naikkan urutan";
           up.disabled = index === 0;
